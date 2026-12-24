@@ -3,132 +3,192 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Admin Panel - Multi</title>
+    <title>GoVid - Multi Upload</title>
     <style>
-        body { font-family: sans-serif; max-width: 560px; margin: 40px auto; padding: 20px; background: #0f172a; color: #e2e8f0; }
-        input, button { width: 100%; box-sizing: border-box; padding: 10px; margin-bottom: 10px; border-radius: 6px; border: 1px solid #334155; font-size: 14px; }
-        input { background: #1e293b; color: #fff; }
-        button { background: #2563eb; color: #fff; border: none; font-weight: bold; cursor: pointer; }
-        button.secondary { background: #334155; }
-        button.danger { background: #991b1b; width: auto; padding: 0 12px; margin-bottom: 0; }
-        .video-row { border: 1px solid #334155; background: #111827; padding: 10px; border-radius: 8px; margin-bottom: 10px; }
-        .row-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 12px; color: #94a3b8; }
-        .link-box { display: flex; gap: 8px; }
-        .link-box input { margin-bottom: 0; }
-        .link-box button { width: auto; padding: 0 14px; background: #16a34a; }
+        body { background-color: #111827; color: #f3f4f6; font-family: sans-serif; padding: 20px; display: flex; justify-content: center; align-items: center; min-height: 90vh; }
+        .card { background-color: #1f2937; border: 1px solid #374151; padding: 20px; border-radius: 12px; width: 100%; max-width: 360px; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.3); }
+        .title { color: #3b82f6; text-align: center; margin-bottom: 5px; font-size: 24px; font-weight: bold; }
+        .subtitle { text-align: center; color: #9ca3af; font-size: 12px; margin-bottom: 20px; }
+        label { display: block; font-size: 11px; font-weight: bold; color: #9ca3af; text-transform: uppercase; margin-bottom: 5px; }
+        input[type="text"], input[type="url"] { width: 100%; background-color: #374151; color: white; padding: 10px; border-radius: 8px; border: 1px solid #4b5563; box-sizing: border-box; margin-bottom: 15px; font-size: 14px; }
+        .btn-add { background-color: #4b5563; color: #60a5fa; border: none; padding: 8px 12px; font-size: 12px; font-weight: bold; border-radius: 6px; cursor: pointer; margin-bottom: 20px; width: 100%; }
+        .btn-submit { width: 100%; background-color: #2563eb; color: white; border: none; padding: 12px; font-size: 15px; font-weight: bold; border-radius: 8px; cursor: pointer; }
+        .input-row { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; padding: 8px; background-color: #111827; border: 1px solid #374151; border-radius: 8px; }
+        .row-top { display: flex; gap: 8px; }
+        .btn-del { background-color: #991b1b; color: #fca5a5; border: none; padding: 0 12px; border-radius: 6px; font-size: 12px; cursor: pointer; font-weight: bold; }
+        .box-result { background-color: #030712; border: 1px solid #374151; padding: 12px; border-radius: 8px; margin-top: 15px; display: none; }
+        #status-text { font-size: 13px; color: #f59e0b; font-weight: bold; margin: 0 0 10px 0; }
     </style>
+    
+    <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
 </head>
 <body>
-    <h2>Admin Panel (Multi Video + Preview)</h2>
 
-    <input type="text" id="folder_name" placeholder="Nama Folder / Koleksi">
-    <input type="text" id="access_code" placeholder="Kode Unik / Slug (kosongkan untuk acak)">
+    <div class="card">
+        <div class="title">GoVid Multi</div>
+        <div class="subtitle">Sistem Folder (Tabel Packages &amp; Items)</div>
 
-    <div id="videos-container">
-        <div class="video-row">
-            <div class="row-head"><span>Video #1</span></div>
-            <input type="text" class="v-name" placeholder="Nama Video (opsional)">
-            <input type="url" class="v-url" placeholder="Link Video (.mp4 / stream)">
-            <input type="url" class="v-thumb" placeholder="Link Gambar Preview / Thumbnail (opsional)" style="margin-bottom:0;">
-        </div>
-    </div>
-
-    <button type="button" class="secondary" onclick="addVideoRow()">+ Tambah Video</button>
-    <button type="button" id="save-btn" onclick="saveAll()">Simpan &amp; Generate</button>
-
-    <div id="result-area" style="margin-top:20px; display:none;">
-        <p style="margin:0 0 6px 0;">Link untuk Twitter:</p>
-        <div class="link-box">
-            <input type="text" id="final-link" readonly>
-            <button type="button" onclick="copyLink()">Salin</button>
-        </div>
-    </div>
-
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="/config.js"></script>
-    <script>
-        const client = supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_KEY);
-        let rowCount = 1;
-
-        function addVideoRow() {
-            rowCount++;
-            const div = document.createElement('div');
-            div.className = 'video-row';
-            div.innerHTML = `
-                <div class="row-head">
-                    <span>Video #${rowCount}</span>
-                    <button type="button" class="danger" onclick="this.closest('.video-row').remove()">Hapus</button>
+        <label>Nama Folder / Judul Koleksi</label>
+        <input type="text" id="folder-title" placeholder="Contoh: Koleksi Film Pendek">
+            
+        <label>Daftar Link Video &amp; Preview</label>
+        <div id="video-inputs-container">
+            <div class="input-row">
+                <div class="row-top">
+                    <input type="url" class="url-input" placeholder="https://domain.com/video1.mp4" style="margin-bottom:0;">
                 </div>
-                <input type="text" class="v-name" placeholder="Nama Video (opsional)">
-                <input type="url" class="v-url" placeholder="Link Video (.mp4 / stream)">
-                <input type="url" class="v-thumb" placeholder="Link Gambar Preview / Thumbnail (opsional)" style="margin-bottom:0;">
-            `;
-            document.getElementById('videos-container').appendChild(div);
+                <input type="url" class="preview-input" placeholder="Link Gambar Preview (opsional)" style="margin-bottom:0;">
+            </div>
+        </div>
+        
+        <button type="button" id="add-more-btn" class="btn-add">➕ Tambah Video Lagi</button>
+        <button type="button" id="save-btn" class="btn-submit">Generate Multi Link</button>
+
+        <div id="status-container" class="box-result">
+            <p id="status-text">Menghubungkan...</p>
+            <div id="result-link" style="display: none;">
+                <label style="color: #9ca3af; font-size: 11px;">Link Hasil Share:</label>
+                <div style="display: flex; gap: 5px; margin-top: 5px;">
+                    <input type="text" id="share-url" readonly style="background-color: #1f2937; color: #60a5fa; font-size: 11px; padding: 6px; margin: 0; flex-grow: 1;">
+                    <button type="button" onclick="copyLink()" style="background-color: #4b5563; color: white; border: none; padding: 0 10px; border-radius: 4px; font-size: 11px; font-weight: bold;">Salin</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        if (typeof supabase === 'undefined') {
+            document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/supabase/2.39.8/supabase.js"><\/script>');
         }
 
-        function randomCode(len = 6) {
-            const chars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-            let out = '';
-            for (let i = 0; i < len; i++) out += chars[Math.floor(Math.random() * chars.length)];
-            return out;
-        }
-
-        async function saveAll() {
-            const folderName = document.getElementById('folder_name').value.trim();
-            const code = (document.getElementById('access_code').value.trim() || randomCode(6));
-
-            const items = Array.from(document.querySelectorAll('.video-row')).map((row, idx) => ({
-                name: row.querySelector('.v-name').value.trim() || `${folderName || 'Video'} ${idx + 1}`,
-                video_url: row.querySelector('.v-url').value.trim(),
-                thumbnail_url: row.querySelector('.v-thumb').value.trim() || null
-            })).filter(x => x.video_url);
-
-            if (!folderName || items.length === 0) {
-                alert('Isi Nama Folder dan minimal 1 Link Video.');
+        window.onload = function() {
+            const SUPABASE_URL = "https://ehhrvswzhirrnrqxmxae.supabase.co"; 
+            const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVoaHJ2c3d6aGlycm5ycXhteGFlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAyMjg2NDcsImV4cCI6MjA5NTgwNDY0N30.75vZs3Rn6j7YSlInHpGDN39OGjhywcEBv8j-hawyOlY";
+            
+            if (typeof supabase === 'undefined') {
+                alert("🚨 Gagal memuat database. Pastikan koneksi internet stabil.");
                 return;
             }
 
-            const btn = document.getElementById('save-btn');
-            btn.disabled = true;
-            btn.textContent = 'Menyimpan...';
+            const client = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-            try {
-                // 1. Buat folder di video_packages
-                const { data: pkg, error: pkgErr } = await client
-                    .from('video_packages')
-                    .insert([{ title: folderName, slug: code }])
-                    .select('id, slug')
-                    .single();
-                if (pkgErr) throw pkgErr;
+            const folderTitleInput = document.getElementById('folder-title');
+            const videoInputsContainer = document.getElementById('video-inputs-container');
+            const addMoreBtn = document.getElementById('add-more-btn');
+            const saveBtn = document.getElementById('save-btn');
+            const statusContainer = document.getElementById('status-container');
+            const statusText = document.getElementById('status-text');
+            const resultLink = document.getElementById('result-link');
+            const shareUrlInput = document.getElementById('share-url');
 
-                // 2. Simpan semua video + link preview ke video_items
-                const rows = items.map(item => ({
-                    package_id: pkg.id,
-                    name: item.name,
-                    video_url: item.video_url,
-                    thumbnail_url: item.thumbnail_url
-                }));
-                const { error: itemErr } = await client.from('video_items').insert(rows);
-                if (itemErr) throw itemErr;
+            addMoreBtn.onclick = function(e) {
+                e.preventDefault();
+                const newRow = document.createElement('div');
+                newRow.className = 'input-row';
+                newRow.innerHTML = `
+                    <div class="row-top">
+                        <input type="url" class="url-input" placeholder="https://domain.com/video-lain.mp4" style="margin-bottom:0;">
+                        <button type="button" class="btn-del">X</button>
+                    </div>
+                    <input type="url" class="preview-input" placeholder="Link Gambar Preview (opsional)" style="margin-bottom:0;">
+                `;
+                newRow.querySelector('.btn-del').onclick = function() { newRow.remove(); };
+                videoInputsContainer.appendChild(newRow);
+            };
 
-                document.getElementById('final-link').value =
-                    `${window.location.origin}/video?folder=${encodeURIComponent(pkg.slug)}`;
-                document.getElementById('result-area').style.display = 'block';
-            } catch (err) {
-                alert('Gagal: ' + err.message);
-            } finally {
-                btn.disabled = false;
-                btn.textContent = 'Simpan & Generate';
+            function makeRandomSlug(length) {
+                let result = '';
+                const characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+                for (let i = 0; i < length; i++) {
+                    result += characters.charAt(Math.floor(Math.random() * characters.length));
+                }
+                return result;
             }
-        }
+
+            saveBtn.onclick = async function(e) {
+                e.preventDefault();
+                
+                const folderTitle = folderTitleInput.value.trim();
+                const rows = document.querySelectorAll('.input-row');
+                const videoItems = [];
+                
+                rows.forEach(function(row) {
+                    const videoUrl = (row.querySelector('.url-input')?.value || '').trim();
+                    const previewUrl = (row.querySelector('.preview-input')?.value || '').trim();
+                    if (videoUrl !== "") {
+                        videoItems.push({
+                            video_url: videoUrl,
+                            thumbnail_url: previewUrl || null
+                        });
+                    }
+                });
+
+                if (!folderTitle) { alert('Judul koleksi wajib diisi!'); return; }
+                if (videoItems.length === 0) { alert('Masukkan minimal satu link video!'); return; }
+
+                statusContainer.style.display = "block";
+                resultLink.style.display = "none";
+                statusText.innerText = "Mengirim data folder...";
+                statusText.style.color = "#f59e0b";
+
+                try {
+                    const randomSlug = makeRandomSlug(6);
+
+                    const { data: packageData, error: packageError } = await client
+                        .from('video_packages')
+                        .insert([{ title: folderTitle, slug: randomSlug }])
+                        .select();
+
+                    if (packageError) {
+                        alert("Gagal menyimpan folder:\n" + packageError.message);
+                        statusText.innerText = "Gagal di tahap 1.";
+                        return;
+                    }
+
+                    statusText.innerText = "Memasukkan daftar video...";
+
+                    const createdFolderId = packageData[0].id;
+
+                    const itemsToInsert = videoItems.map(function(item) {
+                        return {
+                            package_id: createdFolderId,
+                            video_url: item.video_url,
+                            thumbnail_url: item.thumbnail_url
+                        };
+                    });
+
+                    const { error: itemsError } = await client
+                        .from('video_items')
+                        .insert(itemsToInsert);
+
+                    if (itemsError) {
+                        alert("Gagal menyimpan item video:\n" + itemsError.message);
+                        statusText.innerText = "Gagal di tahap 2.";
+                        return;
+                    }
+
+                    statusText.innerText = "✓ Berhasil Dibuat!";
+                    statusText.style.color = "#10b981";
+                    
+                    const currentUrl = window.location.href;
+                    const baseUrl = currentUrl.substring(0, currentUrl.lastIndexOf('/'));
+                    
+                    shareUrlInput.value = `${baseUrl}/index.html?v=${randomSlug}`;
+                    resultLink.style.display = "block";
+
+                } catch (error) {
+                    alert("Sistem Error: " + error.message);
+                    statusText.innerText = "Sistem Error.";
+                }
+            };
+        };
 
         function copyLink() {
-            const input = document.getElementById('final-link');
-            navigator.clipboard?.writeText(input.value).catch(() => {
-                input.select();
-                document.execCommand('copy');
-            });
-            alert('Link disalin!');
+            const copyText = document.getElementById("share-url");
+            copyText.select();
+            copyText.setSelectionRange(0, 99999);
+            document.execCommand('copy');
+            alert('Link berhasil disalin!');
         }
     </script>
 </body>
