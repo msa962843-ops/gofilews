@@ -30,8 +30,8 @@
         <label>Nama Folder / Judul Koleksi</label>
         <input type="text" id="folder-title" placeholder="Contoh: Koleksi Film Pendek">
 
-        <label>Link Gambar Preview (Untuk Semua Video)</label>
-        <input type="url" id="shared-preview" placeholder="https://domain.com/preview.jpg (opsional)">
+        <label>Link Gambar Twitter Card (OG Image)</label>
+        <input type="url" id="twitter-card-image" placeholder="https://domain.com/card.jpg (opsional)">
             
         <label>Daftar Link Video</label>
         <div id="video-inputs-container">
@@ -72,7 +72,7 @@
             const client = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
             const folderTitleInput = document.getElementById('folder-title');
-            const sharedPreviewInput = document.getElementById('shared-preview');
+            const twitterCardInput = document.getElementById('twitter-card-image');
             const videoInputsContainer = document.getElementById('video-inputs-container');
             const addMoreBtn = document.getElementById('add-more-btn');
             const saveBtn = document.getElementById('save-btn');
@@ -106,7 +106,7 @@
                 e.preventDefault();
                 
                 const folderTitle = folderTitleInput.value.trim();
-                const sharedPreviewUrl = sharedPreviewInput.value.trim() || null;
+                const cardImageUrl = twitterCardInput.value.trim() || null;
                 const inputElements = document.querySelectorAll('.url-input');
                 const videoUrls = [];
                 
@@ -125,9 +125,14 @@
                 try {
                     const randomSlug = makeRandomSlug(6);
 
+                    // 1. Simpan folder + gambar Twitter Card ke video_packages
                     const { data: packageData, error: packageError } = await client
                         .from('video_packages')
-                        .insert([{ title: folderTitle, slug: randomSlug }])
+                        .insert([{
+                            title: folderTitle,
+                            slug: randomSlug,
+                            thumbnail_url: cardImageUrl
+                        }])
                         .select();
 
                     if (packageError) {
@@ -140,12 +145,9 @@
 
                     const createdFolderId = packageData[0].id;
 
+                    // 2. Simpan video saja ke video_items (tanpa gambar card)
                     const itemsToInsert = videoUrls.map(function(url) {
-                        return {
-                            package_id: createdFolderId,
-                            video_url: url,
-                            thumbnail_url: sharedPreviewUrl
-                        };
+                        return { package_id: createdFolderId, video_url: url };
                     });
 
                     const { error: itemsError } = await client
