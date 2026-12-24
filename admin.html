@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Panel - Multi</title>
+    <style>
+        body { font-family: sans-serif; max-width: 560px; margin: 40px auto; padding: 20px; background: #0f172a; color: #e2e8f0; }
+        input, button { width: 100%; box-sizing: border-box; padding: 10px; margin-bottom: 10px; border-radius: 6px; border: 1px solid #334155; font-size: 14px; }
+        input { background: #1e293b; color: #fff; }
+        button { background: #2563eb; color: #fff; border: none; font-weight: bold; cursor: pointer; }
+        button.secondary { background: #334155; }
+        button.danger { background: #991b1b; width: auto; padding: 0 12px; margin-bottom: 0; }
+        .video-row { border: 1px solid #334155; background: #111827; padding: 10px; border-radius: 8px; margin-bottom: 10px; }
+        .row-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 12px; color: #94a3b8; }
+        .link-box { display: flex; gap: 8px; }
+        .link-box input { margin-bottom: 0; }
+        .link-box button { width: auto; padding: 0 14px; background: #16a34a; }
+    </style>
+</head>
+<body>
+    <h2>Admin Panel (Multi Video + Preview)</h2>
+
+    <input type="text" id="folder_name" placeholder="Nama Folder / Koleksi">
+    <input type="text" id="access_code" placeholder="Kode Unik / Slug (kosongkan untuk acak)">
+
+    <div id="videos-container">
+        <div class="video-row">
+            <div class="row-head"><span>Video #1</span></div>
+            <input type="text" class="v-name" placeholder="Nama Video (opsional)">
+            <input type="url" class="v-url" placeholder="Link Video (.mp4 / stream)">
+            <input type="url" class="v-thumb" placeholder="Link Gambar Preview / Thumbnail (opsional)" style="margin-bottom:0;">
+        </div>
+    </div>
+
+    <button type="button" class="secondary" onclick="addVideoRow()">+ Tambah Video</button>
+    <button type="button" id="save-btn" onclick="saveAll()">Simpan &amp; Generate</button>
+
+    <div id="result-area" style="margin-top:20px; display:none;">
+        <p style="margin:0 0 6px 0;">Link untuk Twitter:</p>
+        <div class="link-box">
+            <input type="text" id="final-link" readonly>
+            <button type="button" onclick="copyLink()">Salin</button>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="/config.js"></script>
+    <script>
+        const client = supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_KEY);
+        let rowCount = 1;
+
+        function addVideoRow() {
+            rowCount++;
+            const div = document.createElement('div');
+            div.className = 'video-row';
+            div.innerHTML = `
+                <div class="row-head">
+                    <span>Video #${rowCount}</span>
+                    <button type="button" class="danger" onclick="this.closest('.video-row').remove()">Hapus</button>
+                </div>
+                <input type="text" class="v-name" placeholder="Nama Video (opsional)">
+                <input type="url" class="v-url" placeholder="Link Video (.mp4 / stream)">
+                <input type="url" class="v-thumb" placeholder="Link Gambar Preview / Thumbnail (opsional)" style="margin-bottom:0;">
+            `;
+            document.getElementById('videos-container').appendChild(div);
+        }
+
+        function randomCode(len = 6) {
+            const chars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+            let out = '';
+            for (let i = 0; i < len; i++) out += chars[Math.floor(Math.random() * chars.length)];
+            return out;
+        }
+
+        async function saveAll() {
+            const folderName = document.getElementById('folder_name').value.trim();
+            const code = (document.getElementById('access_code').value.trim() || randomCode(6));
+
+            const items = Array.from(document.querySelectorAll('.video-row')).map((row, idx) => ({
+                name: row.querySelector('.v-name').value.trim() || `${folderName || 'Video'} ${idx + 1}`,
+                video_url: row.querySelector('.v-url').value.trim(),
+                thumbnail_url: row.querySelector('.v-thumb').value.trim() || null
+            })).filter(x => x.video_url);
+
+            if (!folderName || items.length === 0) {
+                alert('Isi Nama Folder dan minimal 1 Link Video.');
+                return;
+            }
+
+            const btn = document.getElementById('save-btn');
+            btn.disabled = true;
+            btn.textContent = 'Menyimpan...';
+
+            try {
+                // 1. Buat folder di video_packages
+                const { data: pkg, error: pkgErr } = await client
+                    .from('video_packages')
+                    .insert([{ title: folderName, slug: code }])
+                    .select('id, slug')
+                    .single();
+                if (pkgErr) throw pkgErr;
+
+                // 2. Simpan semua video + link preview ke video_items
+                const rows = items.map(item => ({
+                    package_id: pkg.id,
+                    name: item.name,
+                    video_url: item.video_url,
+                    thumbnail_url: item.thumbnail_url
+                }));
+                const { error: itemErr } = await client.from('video_items').insert(rows);
+                if (itemErr) throw itemErr;
+
+                document.getElementById('final-link').value =
+                    `${window.location.origin}/video?folder=${encodeURIComponent(pkg.slug)}`;
+                document.getElementById('result-area').style.display = 'block';
+            } catch (err) {
+                alert('Gagal: ' + err.message);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Simpan & Generate';
+            }
+        }
+
+        function copyLink() {
+            const input = document.getElementById('final-link');
+            navigator.clipboard?.writeText(input.value).catch(() => {
+                input.select();
+                document.execCommand('copy');
+            });
+            alert('Link disalin!');
+        }
+    </script>
+</body>
+</html>
