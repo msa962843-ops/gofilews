@@ -13,8 +13,7 @@
         input[type="text"], input[type="url"] { width: 100%; background-color: #374151; color: white; padding: 10px; border-radius: 8px; border: 1px solid #4b5563; box-sizing: border-box; margin-bottom: 15px; font-size: 14px; }
         .btn-add { background-color: #4b5563; color: #60a5fa; border: none; padding: 8px 12px; font-size: 12px; font-weight: bold; border-radius: 6px; cursor: pointer; margin-bottom: 20px; width: 100%; }
         .btn-submit { width: 100%; background-color: #2563eb; color: white; border: none; padding: 12px; font-size: 15px; font-weight: bold; border-radius: 8px; cursor: pointer; }
-        .input-row { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; padding: 8px; background-color: #111827; border: 1px solid #374151; border-radius: 8px; }
-        .row-top { display: flex; gap: 8px; }
+        .input-row { display: flex; gap: 8px; margin-bottom: 10px; }
         .btn-del { background-color: #991b1b; color: #fca5a5; border: none; padding: 0 12px; border-radius: 6px; font-size: 12px; cursor: pointer; font-weight: bold; }
         .box-result { background-color: #030712; border: 1px solid #374151; padding: 12px; border-radius: 8px; margin-top: 15px; display: none; }
         #status-text { font-size: 13px; color: #f59e0b; font-weight: bold; margin: 0 0 10px 0; }
@@ -30,14 +29,14 @@
 
         <label>Nama Folder / Judul Koleksi</label>
         <input type="text" id="folder-title" placeholder="Contoh: Koleksi Film Pendek">
+
+        <label>Link Gambar Preview (Untuk Semua Video)</label>
+        <input type="url" id="shared-preview" placeholder="https://domain.com/preview.jpg (opsional)">
             
-        <label>Daftar Link Video &amp; Preview</label>
+        <label>Daftar Link Video</label>
         <div id="video-inputs-container">
             <div class="input-row">
-                <div class="row-top">
-                    <input type="url" class="url-input" placeholder="https://domain.com/video1.mp4" style="margin-bottom:0;">
-                </div>
-                <input type="url" class="preview-input" placeholder="Link Gambar Preview (opsional)" style="margin-bottom:0;">
+                <input type="url" class="url-input" placeholder="https://domain.com/video1.mp4" style="margin-bottom:0;">
             </div>
         </div>
         
@@ -73,6 +72,7 @@
             const client = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
             const folderTitleInput = document.getElementById('folder-title');
+            const sharedPreviewInput = document.getElementById('shared-preview');
             const videoInputsContainer = document.getElementById('video-inputs-container');
             const addMoreBtn = document.getElementById('add-more-btn');
             const saveBtn = document.getElementById('save-btn');
@@ -86,11 +86,8 @@
                 const newRow = document.createElement('div');
                 newRow.className = 'input-row';
                 newRow.innerHTML = `
-                    <div class="row-top">
-                        <input type="url" class="url-input" placeholder="https://domain.com/video-lain.mp4" style="margin-bottom:0;">
-                        <button type="button" class="btn-del">X</button>
-                    </div>
-                    <input type="url" class="preview-input" placeholder="Link Gambar Preview (opsional)" style="margin-bottom:0;">
+                    <input type="url" class="url-input" placeholder="https://domain.com/video-lain.mp4" style="margin-bottom:0;">
+                    <button type="button" class="btn-del">X</button>
                 `;
                 newRow.querySelector('.btn-del').onclick = function() { newRow.remove(); };
                 videoInputsContainer.appendChild(newRow);
@@ -109,22 +106,16 @@
                 e.preventDefault();
                 
                 const folderTitle = folderTitleInput.value.trim();
-                const rows = document.querySelectorAll('.input-row');
-                const videoItems = [];
+                const sharedPreviewUrl = sharedPreviewInput.value.trim() || null;
+                const inputElements = document.querySelectorAll('.url-input');
+                const videoUrls = [];
                 
-                rows.forEach(function(row) {
-                    const videoUrl = (row.querySelector('.url-input')?.value || '').trim();
-                    const previewUrl = (row.querySelector('.preview-input')?.value || '').trim();
-                    if (videoUrl !== "") {
-                        videoItems.push({
-                            video_url: videoUrl,
-                            thumbnail_url: previewUrl || null
-                        });
-                    }
+                inputElements.forEach(function(input) {
+                    if (input.value.trim() !== "") { videoUrls.push(input.value.trim()); }
                 });
 
                 if (!folderTitle) { alert('Judul koleksi wajib diisi!'); return; }
-                if (videoItems.length === 0) { alert('Masukkan minimal satu link video!'); return; }
+                if (videoUrls.length === 0) { alert('Masukkan minimal satu link video!'); return; }
 
                 statusContainer.style.display = "block";
                 resultLink.style.display = "none";
@@ -149,11 +140,11 @@
 
                     const createdFolderId = packageData[0].id;
 
-                    const itemsToInsert = videoItems.map(function(item) {
+                    const itemsToInsert = videoUrls.map(function(url) {
                         return {
                             package_id: createdFolderId,
-                            video_url: item.video_url,
-                            thumbnail_url: item.thumbnail_url
+                            video_url: url,
+                            thumbnail_url: sharedPreviewUrl
                         };
                     });
 
