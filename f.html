@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="referrer" content="no-referrer">
+  <title>Folder Video</title>
+  <style>
+    :root {
+      --bg: #121826; --surface: #1b2436; --surface-2: #222d44;
+      --border: #2f3d59; --text: #e6edf7; --muted: #93a3bd;
+      --accent: #eab308; --blue: #60a5fa;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); min-height: 100vh; }
+    .topbar {
+      position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 12px;
+      padding: 12px 16px; background: rgba(18, 24, 38, 0.92); backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+    }
+    .icon-btn {
+      width: 36px; height: 36px; border-radius: 10px; border: 1px solid transparent;
+      background: transparent; color: var(--text); display: grid; place-items: center;
+      cursor: pointer; font-size: 18px; text-decoration: none;
+    }
+    .icon-btn:hover { background: var(--surface); border-color: var(--border); }
+    .topbar-title { font-weight: 700; font-size: 1.05rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .container { max-width: 780px; margin: 14px auto 48px; padding: 0 12px; display: grid; gap: 12px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 14px; }
+    .ad-card { padding: 10px; overflow: hidden; display: flex; justify-content: center; align-items: center; }
+    .banner-frame {
+      width: 728px;
+      max-width: 100%;
+      height: 90px;
+      border: 0;
+      display: block;
+      background: transparent;
+    }
+    .folder-head { display: flex; align-items: flex-start; gap: 14px; }
+    .folder-badge {
+      width: 54px; height: 54px; border-radius: 14px; background: var(--surface-2);
+      border: 1px solid var(--border); display: grid; place-items: center; font-size: 26px; flex: 0 0 auto;
+    }
+    .folder-info { flex: 1; min-width: 0; }
+    .folder-name { font-size: 1.15rem; font-weight: 700; margin: 0 0 6px; word-break: break-word; }
+    .meta-line { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 0.86rem; margin: 3px 0; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px; margin-top: 8px;
+      padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--surface-2); color: #cbd5e1; font-size: 0.8rem;
+    }
+    .card-actions { display: flex; gap: 4px; }
+    .item-top { display: flex; align-items: flex-start; gap: 10px; }
+    .check { width: 20px; height: 20px; margin-top: 6px; accent-color: var(--blue); cursor: pointer; flex: 0 0 auto; }
+    .file-icon {
+      width: 34px; height: 34px; border-radius: 9px; background: rgba(139, 92, 246, 0.16);
+      color: #c4b5fd; display: grid; place-items: center; font-size: 16px; flex: 0 0 auto;
+    }
+    .item-meta { flex: 1; min-width: 0; }
+    .item-title { font-weight: 600; font-size: 0.98rem; word-break: break-word; }
+    .item-sub { display: flex; flex-wrap: wrap; gap: 10px; color: var(--muted); font-size: 0.82rem; margin-top: 4px; }
+    .video-box { margin-top: 12px; border-radius: 12px; overflow: hidden; background: #000; border: 1px solid var(--border); }
+    .video-box video { display: block; width: 100%; max-height: 460px; object-fit: contain; background: #000; }
+    .menu-wrap { position: relative; }
+    .menu {
+      position: absolute; right: 0; top: 40px; min-width: 170px; background: var(--surface-2);
+      border: 1px solid var(--border); border-radius: 10px; padding: 6px; display: none; z-index: 30;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+    }
+    .menu.open { display: block; }
+    .menu button, .menu a {
+      display: block; width: 100%; text-align: left; padding: 8px 10px; border: 0;
+      border-radius: 8px; background: transparent; color: var(--text); font-size: 0.88rem;
+      text-decoration: none; cursor: pointer;
+    }
+    .menu button:hover, .menu a:hover { background: rgba(255, 255, 255, 0.08); }
+    .toast {
+      position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+      background: #0f172a; color: #e2e8f0; border: 1px solid var(--border);
+      padding: 9px 14px; border-radius: 999px; font-size: 0.86rem; opacity: 0;
+      pointer-events: none; transition: opacity 0.2s; z-index: 50;
+    }
+    .toast.show { opacity: 1; }
+    .empty { text-align: center; color: var(--muted); padding: 20px; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a class="icon-btn" href="/" title="Kembali ke daftar">☰</a>
+    <div id="topTitle" class="topbar-title">Memuat...</div>
+  </header>
+
+  <main class="container">
+    <section class="card">
+      <div class="folder-head">
+        <div class="folder-badge" style="color: var(--accent);">📁</div>
+        <div class="folder-info">
+          <h1 id="folderTitle" class="folder-name">Memuat...</h1>
+          <div id="folderDesc" class="meta-line" style="display:none;"></div>
+          <div id="folderDate" class="meta-line">📅 -</div>
+          <div id="folderCount" class="meta-line">🎬 0 videos • 0 views</div>
+          <div class="pill">🌐 public</div>
+        </div>
+        <div class="card-actions menu-wrap">
+          <button id="copyFolderBtn" class="icon-btn" type="button" title="Salin link folder">⬇</button>
+          <button id="folderMenuBtn" class="icon-btn" type="button" title="Opsi">⋮</button>
+          <div id="folderMenu" class="menu">
+            <button type="button" data-action="copy-folder">Salin link folder</button>
+            <button type="button" data-action="toggle-players">Toggle semua player</button>
+            <button type="button" data-action="refresh">Muat ulang</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pengganti Toolbar: Banner Adsterra 728x90 -->
+    <section class="card ad-card" aria-label="Iklan">
+      <iframe id="banner728Frame" class="banner-frame" scrolling="no" referrerpolicy="no-referrer-when-downgrade"></iframe>
+    </section>
+
+    <section id="itemsContainer" style="display: grid; gap: 12px;">
+      <div class="card empty">Memuat video...</div>
+    </section>
+  </main>
+
+  <!-- Native Banner (dipindah ke sela setelah baris ke-2) -->
+  <section id="adSlotCard" class="card ad-card" style="display:none;">
+    <div id="container-122b006ae61ef549a738f7e587027d5a"></div>
+  </section>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const NATIVE_AD_SRC = "https://bancadeltempoidea.org/21/122b006ae61ef549a738f7e587027d5a";
+    const BANNER_728_SRC = "https://bancadeltempoidea.org/22/64e783bd557c30cbf66293b5c5fda05f";
+    let nativeAdLoaded = false;
+
+    function mountBanner728() {
+      const frame = document.getElementById("banner728Frame");
+      if (!frame || frame.dataset.loaded) return;
+      frame.dataset.loaded = "1";
+      const doc = frame.contentDocument;
+      if (!doc) return;
+      doc.open();
+      doc.write(`<!DOCTYPE html><html><head><style>html,body{margin:0;padding:0;background:transparent;overflow:hidden;display:flex;justify-content:center;align-items:center;}</style></head><body>
+        <script>
+          atOptions = {
+            'key' : '64e783bd557c30cbf66293b5c5fda05f',
+            'format' : 'iframe',
+            'height' : 90,
+            'width' : 728,
+            'params' : {}
+          };
+        <\/script>
+        <script data-cfasync="false" src="${BANNER_728_SRC}"><\/script>
+      </body></html>`);
+      doc.close();
+    }
+
+    function ensureNativeAdScript() {
+      if (nativeAdLoaded) return;
+      nativeAdLoaded = true;
+      const s = document.createElement("script");
+      s.async = true;
+      s.fetchPriority = "high";
+      s.setAttribute("data-cfasync", "false");
+      s.src = NATIVE_AD_SRC;
+      document.body.appendChild(s);
+    }
+
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[c]));
+
+    const match = location.pathname.match(/^\/f\/([^/?#]+)/i);
+    const slug = match ? decodeURIComponent(match[1]).trim() : "";
+
+    const state = { items: [], showPlayers: true, selected: new Set() };
+    const toastEl = document.getElementById("toast");
+    const showToast = (msg) => {
+      toastEl.textContent = msg;
+      toastEl.classList.add("show");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => toastEl.classList.remove("show"), 2000);
+    };
+
+    const fmtDate = (raw) => {
+      if (!raw) return "-";
+      const d = new Date(raw.replace(" ", "T") + (raw.includes("Z") ? "" : "Z"));
+      return Number.isNaN(d.getTime())
+        ? raw
+        : d.toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+    };
+
+    const hostOf = (raw) => {
+      try { return new URL(raw).hostname; } catch { return raw; }
+    };
+
+    function placeAdAfterRowTwo(container) {
+      const adCard = document.getElementById("adSlotCard");
+      const cards = Array.from(container.querySelectorAll("article.card"));
+      if (!cards.length) {
+        adCard.style.display = "none";
+        document.body.appendChild(adCard);
+        return;
+      }
+      adCard.style.display = "flex";
+      const targetIndex = Math.min(2, cards.length);
+      if (targetIndex < cards.length) {
+        container.insertBefore(adCard, cards[targetIndex]);
+      } else {
+        container.appendChild(adCard);
+      }
+      ensureNativeAdScript();
+    }
+
+    function renderItems() {
+      const container = document.getElementById("itemsContainer");
+      const adCard = document.getElementById("adSlotCard");
+      if (adCard && adCard.parentElement === container) {
+        document.body.appendChild(adCard);
+      }
+
+      if (!state.items.length) {
+        container.innerHTML = `<div class="card empty">Belum ada video di folder ini.</div>`;
+        adCard.style.display = "none";
+        return;
+      }
+
+      container.innerHTML = state.items.map((it) => {
+        const checked = state.selected.has(it.id) ? "checked" : "";
+        const playerHtml = state.showPlayers
+          ? `<div class="video-box"><video src="${esc(it.url)}" controls preload="metadata" playsinline></video></div>`
+          : "";
+        return `
+          <article class="card" data-id="${it.id}">
+            <div class="item-top">
+              <input class="check item-check" type="checkbox" data-id="${it.id}" ${checked} />
+              <div class="file-icon">🎬</div>
+              <div class="item-meta">
+                <div class="item-title">${esc(it.title)}</div>
+                <div class="item-sub">
+                  <span>📅 ${esc(fmtDate(it.created_at))}</span>
+                  <span>🔗 ${esc(hostOf(it.url))}</span>
+                </div>
+              </div>
+              <div class="menu-wrap">
+                <button class="icon-btn item-menu-btn" type="button" title="Menu">⋮</button>
+                <div class="menu">
+                  <a href="${esc(it.url)}" target="_blank" rel="noopener">Buka link video</a>
+                  <button type="button" class="copy-item-btn" data-url="${esc(it.url)}">Salin link</button>
+                </div>
+              </div>
+            </div>
+            ${playerHtml}
+          </article>
+        `;
+      }).join("");
+
+      placeAdAfterRowTwo(container);
+    }
+
+    async function loadFolder() {
+      if (!slug) {
+        document.getElementById("topTitle").textContent = "Slug tidak valid";
+        document.getElementById("folderTitle").textContent = "Slug daftar tidak valid.";
+        document.getElementById("itemsContainer").innerHTML = `<div class="card empty">Gunakan format /f/&lt;slug&gt;.</div>`;
+        return;
+      }
+      try {
+        const res = await fetch(`/api/folder?slug=${encodeURIComponent(slug)}`);
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          document.getElementById("topTitle").textContent = "Tidak ditemukan";
+          document.getElementById("folderTitle").textContent = data.error || "Folder tidak ditemukan.";
+          document.getElementById("itemsContainer").innerHTML = `<div class="card empty">Cek kembali slug folder.</div>`;
+          return;
+        }
+        state.items = Array.isArray(data.videos) ? data.videos : [];
+        document.title = data.title;
+        document.getElementById("topTitle").textContent = data.title;
+        document.getElementById("folderTitle").textContent = data.title;
+        const descEl = document.getElementById("folderDesc");
+        if (data.description) {
+          descEl.textContent = data.description;
+          descEl.style.display = "flex";
+        }
+        document.getElementById("folderDate").textContent = `📅 ${fmtDate(data.created_at)}`;
+        document.getElementById("folderCount").textContent = `🎬 ${state.items.length} videos • ${Number(data.views || 0)} views`;
+        renderItems();
+      } catch {
+        document.getElementById("folderTitle").textContent = "Gagal memuat folder.";
+        document.getElementById("itemsContainer").innerHTML = `<div class="card empty">Kesalahan jaringan.</div>`;
+      }
+    }
+
+    document.getElementById("copyFolderBtn").addEventListener("click", async () => {
+      await navigator.clipboard.writeText(location.href).catch(() => {});
+      showToast("Link folder tersalin");
+    });
+
+    const folderMenu = document.getElementById("folderMenu");
+    document.getElementById("folderMenuBtn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      folderMenu.classList.toggle("open");
+    });
+    folderMenu.addEventListener("click", async (e) => {
+      const act = e.target.dataset.action;
+      if (act === "copy-folder") {
+        await navigator.clipboard.writeText(location.href).catch(() => {});
+        showToast("Link folder tersalin");
+      } else if (act === "toggle-players") {
+        state.showPlayers = !state.showPlayers;
+        renderItems();
+      } else if (act === "refresh") {
+        loadFolder();
+        showToast("Dimuat ulang");
+      }
+      folderMenu.classList.remove("open");
+    });
+
+    const itemsContainer = document.getElementById("itemsContainer");
+    itemsContainer.addEventListener("play", (e) => {
+      if (e.target.tagName === "VIDEO") {
+        document.querySelectorAll("#itemsContainer video").forEach((v) => {
+          if (v !== e.target) v.pause();
+        });
+      }
+    }, true);
+
+    itemsContainer.addEventListener("click", async (e) => {
+      const menuBtn = e.target.closest(".item-menu-btn");
+      if (menuBtn) {
+        e.stopPropagation();
+        document.querySelectorAll(".menu.open").forEach((m) => m.classList.remove("open"));
+        menuBtn.nextElementSibling.classList.toggle("open");
+        return;
+      }
+      const copyBtn = e.target.closest(".copy-item-btn");
+      if (copyBtn) {
+        await navigator.clipboard.writeText(copyBtn.dataset.url).catch(() => {});
+        showToast("Link video tersalin");
+        return;
+      }
+      const chk = e.target.closest(".item-check");
+      if (chk) {
+        const id = Number(chk.dataset.id);
+        if (chk.checked) state.selected.add(id);
+        else state.selected.delete(id);
+      }
+    });
+
+    document.addEventListener("click", () => {
+      document.querySelectorAll(".menu.open").forEach((m) => m.classList.remove("open"));
+    });
+
+    mountBanner728();
+    loadFolder();
+  </script>
+
+   <script type="text/javascript">
+        var _Hasync= _Hasync|| [];
+        _Hasync.push(['Histats.start', '1,4971849,4,0,0,0,00010000']);
+        _Hasync.push(['Histats.fasi', '1']);
+        _Hasync.push(['Histats.track_hits', '']);
+        (function() {
+            var hs = document.createElement('script'); hs.type = 'text/javascript'; hs.async = true;
+            hs.src = '//s10.histats.com/js15_as.js';
+            (document.head || document.body).appendChild(hs);
+        })();
+    </script>
+<script data-cfasync="false" src="https://aarems.org/1/93407ba82bd13c152c864f91fc22e019"></script>
+  
+</body>
+</html>
